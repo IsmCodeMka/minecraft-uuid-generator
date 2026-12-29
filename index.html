@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="UUID Generator">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#1b1035">
+<title>Minecraft UUID Generator</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:ui-rounded,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;
+    color:#fff;min-height:100dvh;
+    background:
+      radial-gradient(900px 500px at 15% -10%,rgba(255,0,128,.35),transparent 60%),
+      radial-gradient(900px 500px at 85% 0%,rgba(0,200,255,.32),transparent 60%),
+      radial-gradient(800px 600px at 50% 110%,rgba(80,255,120,.22),transparent 60%),
+      #1b1035;
+    padding:calc(16px + env(safe-area-inset-top)) 16px calc(28px + env(safe-area-inset-bottom));
+  }
+  .wrap{max-width:760px;margin:0 auto}
+  h1{
+    margin:8px 0 4px;font-size:clamp(28px,7vw,46px);line-height:1.05;text-align:center;
+    letter-spacing:.5px;text-shadow:0 3px 0 rgba(0,0,0,.35);
+  }
+  .rainbow{
+    background:linear-gradient(90deg,#ff3b3b,#ff9f1c,#ffe600,#3dff6e,#00c2ff,#7a5cff,#ff3bd4,#ff3b3b);
+    background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;
+    animation:slide 5s linear infinite;
+  }
+  @keyframes slide{to{background-position:200% 0}}
+  .sub{text-align:center;opacity:.88;margin:0 0 18px;font-size:15px}
+  .card{
+    background:rgba(255,255,255,.09);border:2px solid rgba(255,255,255,.16);
+    border-radius:20px;padding:16px;backdrop-filter:blur(8px);
+    box-shadow:0 14px 36px rgba(0,0,0,.35);margin-bottom:14px;
+  }
+  .label{font-weight:800;margin:0 0 10px;font-size:14px;letter-spacing:.06em;text-transform:uppercase;opacity:.92}
+  .row{display:flex;gap:10px;flex-wrap:wrap}
+  button{
+    appearance:none;border:0;cursor:pointer;font:inherit;font-weight:800;color:#16102b;
+    border-radius:14px;padding:13px 16px;min-height:48px;
+    box-shadow:0 5px 0 rgba(0,0,0,.35);transition:transform .06s,filter .15s;
+  }
+  button:active{transform:translateY(3px);box-shadow:0 2px 0 rgba(0,0,0,.35)}
+  button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+  .count{flex:1 1 64px;background:#fff}
+  .count[aria-pressed="true"]{background:linear-gradient(135deg,#ffe600,#ff9f1c);outline:3px solid rgba(255,255,255,.85)}
+  .generate{
+    width:100%;font-size:20px;padding:17px;margin-top:12px;color:#fff;
+    background:linear-gradient(90deg,#ff3b3b,#ff9f1c,#22c55e,#00a8ff,#7a5cff,#ff3bd4);
+    background-size:200% 100%;animation:slide 4s linear infinite;
+    text-shadow:0 1px 2px rgba(0,0,0,.4);
+  }
+  .action{flex:1 1 150px;background:#e8f6ff}
+  .action:disabled{opacity:.45;cursor:not-allowed}
+  .danger{background:#ffd9d9}
+  .uuid-list{display:grid;gap:10px;margin-top:12px}
+  .uuid{
+    display:flex;align-items:center;gap:10px;background:rgba(0,0,0,.38);
+    border:2px solid rgba(255,255,255,.14);border-radius:14px;padding:10px 10px 10px 14px;
+  }
+  .uuid code{
+    flex:1;min-width:0;overflow-wrap:anywhere;word-break:break-all;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:15px;line-height:1.35;
+  }
+  .copy{flex:0 0 auto;background:linear-gradient(135deg,#7CFF6B,#00d084);padding:10px 13px;min-height:44px}
+  .empty{text-align:center;opacity:.75;padding:18px 8px}
+  .history-item{
+    display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid rgba(255,255,255,.12);
+  }
+  .history-item:last-child{border-bottom:0}
+  .history-item code{flex:1;min-width:0;overflow-wrap:anywhere;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;opacity:.94}
+  .small{padding:8px 11px;min-height:40px;font-size:14px;background:#fff}
+  .toast{
+    position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translate(-50%,80px);
+    background:#fff;color:#16102b;font-weight:900;padding:12px 18px;border-radius:999px;
+    box-shadow:0 12px 30px rgba(0,0,0,.4);opacity:0;pointer-events:none;transition:.25s;z-index:10;
+    max-width:calc(100vw - 32px);text-align:center;
+  }
+  .toast.show{transform:translate(-50%,0);opacity:1}
+  .note{font-size:13px;opacity:.78;line-height:1.45;margin:10px 2px 0}
+  .badge{display:inline-block;background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.2);padding:3px 9px;border-radius:999px;font-size:12px;font-weight:800}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <h1>⛏️ <span class="rainbow">Minecraft UUID Generator</span></h1>
+  <p class="sub">Fresh UUID v4s for packs, manifests &amp; add-ons — no ads, works offline.</p>
+
+  <section class="card" aria-label="Generate UUIDs">
+    <p class="label">How many?</p>
+    <div class="row" role="group" aria-label="Number of UUIDs">
+      <button class="count" data-count="1" aria-pressed="true">1</button>
+      <button class="count" data-count="5" aria-pressed="false">5</button>
+      <button class="count" data-count="10" aria-pressed="false">10</button>
+      <button class="count" data-count="50" aria-pressed="false">50</button>
+    </div>
+    <button id="generate" class="generate">✨ Generate UUIDs</button>
+    <div id="list" class="uuid-list" aria-live="polite">
+      <div class="empty">Tap Generate and your UUIDs pop up here 🎲</div>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <button id="copyAll" class="action" disabled>📋 Copy all</button>
+      <button id="download" class="action" disabled>⬇️ Download .txt</button>
+    </div>
+    <p class="note">Tip: Bedrock behavior + resource packs each need their <b>own different</b> UUID. Generate 2+ and use one per pack.</p>
+  </section>
+
+  <section class="card" aria-label="History">
+    <p class="label">History <span id="historyCount" class="badge">0 saved</span></p>
+    <div id="history"><div class="empty">Nothing yet — generated UUIDs are saved here on this device.</div></div>
+    <div class="row" style="margin-top:12px">
+      <button id="copyHistory" class="action" disabled>📋 Copy history</button>
+      <button id="clearHistory" class="action danger" disabled>🗑️ Clear history</button>
+    </div>
+  </section>
+</main>
+<div id="toast" class="toast" role="status"></div>
+
+<script>
+"use strict";
+const HISTORY_KEY = "minecraft-uuid-generator-history-v1";
+const MAX_HISTORY = 200;
+let selectedCount = 1;
+let current = [];
+let history = loadHistory();
+let toastTimer = 0;
+
+const listEl = document.getElementById("list");
+const historyEl = document.getElementById("history");
+const historyCountEl = document.getElementById("historyCount");
+const copyAllBtn = document.getElementById("copyAll");
+const downloadBtn = document.getElementById("download");
+const copyHistoryBtn = document.getElementById("copyHistory");
+const clearHistoryBtn = document.getElementById("clearHistory");
+const toastEl = document.getElementById("toast");
+
+function uuidV4() {
+  if (window.crypto && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  const bytes = new Uint8Array(16);
+  if (window.crypto && typeof crypto.getRandomValues === "function") {
+    crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+  }
+  bytes[6] = (bytes[6] & 0x0f) | 0x40; // version 4
+  bytes[8] = (bytes[8] & 0x3f) | 0x80; // variant 10xx
+  const hex = Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
+  return hex.slice(0,8)+"-"+hex.slice(8,12)+"-"+hex.slice(12,16)+"-"+hex.slice(16,20)+"-"+hex.slice(20);
+}
+
+function loadHistory() {
+  try {
+    const raw = localStorage.getItem(HISTORY_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.filter(x => typeof x === "string") : [];
+  } catch (e) { return []; }
+}
+function saveHistory() {
+  try { localStorage.setItem(HISTORY_KEY, JSON.stringify(history.slice(0, MAX_HISTORY))); } catch (e) {}
+}
+function toast(msg) {
+  toastEl.textContent = msg;
+  toastEl.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.remove("show"), 1800);
+}
+async function copyText(text, msg) {
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text);
+    } else {
+      const ta = document.createElement("textarea");
+      ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.focus(); ta.select();
+      document.execCommand("copy"); ta.remove();
+    }
+    toast(msg || "Copied! 📋");
+  } catch (e) {
+    toast("Copy failed — long-press the UUID to copy");
+  }
+}
+
+function renderCurrent() {
+  listEl.innerHTML = "";
+  if (!current.length) {
+    listEl.innerHTML = '<div class="empty">Tap Generate and your UUIDs pop up here 🎲</div>';
+  } else {
+    current.forEach(u => {
+      const row = document.createElement("div"); row.className = "uuid";
+      const code = document.createElement("code"); code.textContent = u;
+      const btn = document.createElement("button"); btn.className = "copy"; btn.textContent = "Copy";
+      btn.setAttribute("aria-label", "Copy UUID " + u);
+      btn.addEventListener("click", () => copyText(u, "UUID copied! ✅"));
+      row.append(code, btn); listEl.appendChild(row);
+    });
+  }
+  copyAllBtn.disabled = !current.length;
+  downloadBtn.disabled = !current.length;
+}
+
+function renderHistory() {
+  historyCountEl.textContent = history.length + " saved";
+  historyEl.innerHTML = "";
+  if (!history.length) {
+    historyEl.innerHTML = '<div class="empty">Nothing yet — generated UUIDs are saved here on this device.</div>';
+  } else {
+    history.forEach(u => {
+      const row = document.createElement("div"); row.className = "history-item";
+      const code = document.createElement("code"); code.textContent = u;
+      const btn = document.createElement("button"); btn.className = "small"; btn.textContent = "Copy";
+      btn.setAttribute("aria-label", "Copy UUID " + u);
+      btn.addEventListener("click", () => copyText(u, "UUID copied! ✅"));
+      row.append(code, btn); historyEl.appendChild(row);
+    });
+  }
+  copyHistoryBtn.disabled = !history.length;
+  clearHistoryBtn.disabled = !history.length;
+}
+
+document.querySelectorAll(".count").forEach(btn => {
+  btn.addEventListener("click", () => {
+    selectedCount = Number(btn.dataset.count) || 1;
+    document.querySelectorAll(".count").forEach(b => b.setAttribute("aria-pressed", String(b === btn)));
+  });
+});
+
+document.getElementById("generate").addEventListener("click", () => {
+  const seen = new Set();
+  current = [];
+  while (current.length < selectedCount) {
+    const u = uuidV4();
+    if (!seen.has(u)) { seen.add(u); current.push(u); }
+  }
+  history = current.concat(history).slice(0, MAX_HISTORY);
+  saveHistory(); renderCurrent(); renderHistory();
+  toast(current.length === 1 ? "1 UUID generated ✨" : current.length + " UUIDs generated ✨");
+});
+
+copyAllBtn.addEventListener("click", () => copyText(current.join("\n"), "All copied! 📋"));
+copyHistoryBtn.addEventListener("click", () => copyText(history.join("\n"), "History copied! 📋"));
+
+downloadBtn.addEventListener("click", () => {
+  const blob = new Blob([current.join("\n") + "\n"], {type: "text/plain;charset=utf-8"});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = "minecraft-uuids.txt";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  toast("Downloading minecraft-uuids.txt ⬇️");
+});
+
+clearHistoryBtn.addEventListener("click", () => {
+  if (!confirm("Clear all saved UUID history on this device?")) return;
+  history = []; saveHistory(); renderHistory(); toast("History cleared 🗑️");
+});
+
+renderCurrent(); renderHistory();
+</script>
+</body>
+</html>
