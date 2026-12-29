@@ -84,6 +84,11 @@
   .toast.show{transform:translate(-50%,0);opacity:1}
   .note{font-size:13px;opacity:.78;line-height:1.45;margin:10px 2px 0}
   .badge{display:inline-block;background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.2);padding:3px 9px;border-radius:999px;font-size:12px;font-weight:800}
+  .custom-row{display:flex;gap:10px;align-items:stretch;margin-top:10px}
+  .custom-row label{flex:1;display:flex;align-items:center;gap:10px;background:rgba(0,0,0,.32);border:2px solid rgba(255,255,255,.18);border-radius:14px;padding:8px 12px;font-weight:800}
+  .custom-row input{flex:1;min-width:0;font:inherit;font-weight:900;font-size:20px;color:#16102b;background:#fff;border:0;border-radius:10px;padding:10px 12px;text-align:center}
+  .custom-row input:focus-visible{outline:3px solid #ffe600;outline-offset:2px}
+  .custom-row.active label{border-color:#ffe600;box-shadow:0 0 0 3px rgba(255,230,0,.35)}
 </style>
 </head>
 <body>
@@ -99,6 +104,12 @@
       <button class="count" data-count="10" aria-pressed="false">10</button>
       <button class="count" data-count="50" aria-pressed="false">50</button>
     </div>
+    <div class="custom-row" id="customRow">
+      <label for="customCount">✏️ Custom amount
+        <input id="customCount" type="number" inputmode="numeric" min="1" max="1000" step="1" placeholder="Type 1–1000" aria-label="Custom number of UUIDs, 1 to 1000">
+      </label>
+    </div>
+    <p class="note">Type how many UUIDs you want (1–1000), then tap Generate. Or tap a preset above.</p>
     <button id="generate" class="generate">✨ Generate UUIDs</button>
     <div id="list" class="uuid-list" aria-live="polite">
       <div class="empty">Tap Generate and your UUIDs pop up here 🎲</div>
@@ -115,8 +126,10 @@
     <div id="history"><div class="empty">Nothing yet — generated UUIDs are saved here on this device.</div></div>
     <div class="row" style="margin-top:12px">
       <button id="copyHistory" class="action" disabled>📋 Copy history</button>
-      <button id="clearHistory" class="action danger" disabled>🗑️ Clear history</button>
+      <button id="clearHistory" class="action danger" disabled>🗑️ Delete history</button>
+      <button id="deleteData" class="action danger">🧹 Delete data</button>
     </div>
+    <p class="note">Delete history removes saved UUIDs. Delete data removes history, the UUIDs on screen, and all saved data for this generator on this device.</p>
   </section>
 </main>
 <div id="toast" class="toast" role="status"></div>
@@ -124,8 +137,10 @@
 <script>
 "use strict";
 const HISTORY_KEY = "minecraft-uuid-generator-history-v1";
-const MAX_HISTORY = 200;
+const MAX_HISTORY = 1000;
+const MAX_CUSTOM = 1000;
 let selectedCount = 1;
+let usingCustom = false;
 let current = [];
 let history = loadHistory();
 let toastTimer = 0;
@@ -137,6 +152,10 @@ const copyAllBtn = document.getElementById("copyAll");
 const downloadBtn = document.getElementById("download");
 const copyHistoryBtn = document.getElementById("copyHistory");
 const clearHistoryBtn = document.getElementById("clearHistory");
+const deleteDataBtn = document.getElementById("deleteData");
+const customCountEl = document.getElementById("customCount");
+const customRowEl = document.getElementById("customRow");
+const generateBtn = document.getElementById("generate");
 const toastEl = document.getElementById("toast");
 
 function uuidV4() {
@@ -224,14 +243,48 @@ function renderHistory() {
   clearHistoryBtn.disabled = !history.length;
 }
 
+function clampCount(n) {
+  n = Math.floor(Number(n));
+  if (!Number.isFinite(n) || n < 1) return 1;
+  return Math.min(n, MAX_CUSTOM);
+}
+function updateGenerateLabel() {
+  generateBtn.textContent = "✨ Generate " + selectedCount + (selectedCount === 1 ? " UUID" : " UUIDs");
+}
 document.querySelectorAll(".count").forEach(btn => {
   btn.addEventListener("click", () => {
+    usingCustom = false;
+    customCountEl.value = "";
+    customRowEl.classList.remove("active");
     selectedCount = Number(btn.dataset.count) || 1;
     document.querySelectorAll(".count").forEach(b => b.setAttribute("aria-pressed", String(b === btn)));
+    updateGenerateLabel();
   });
 });
+customCountEl.addEventListener("input", () => {
+  if (customCountEl.value === "") {
+    usingCustom = false;
+    customRowEl.classList.remove("active");
+    return;
+  }
+  usingCustom = true;
+  selectedCount = clampCount(customCountEl.value);
+  customRowEl.classList.add("active");
+  document.querySelectorAll(".count").forEach(b => b.setAttribute("aria-pressed", "false"));
+  updateGenerateLabel();
+});
+customCountEl.addEventListener("change", () => {
+  if (customCountEl.value !== "") customCountEl.value = String(clampCount(customCountEl.value));
+});
+customCountEl.addEventListener("keydown", e => {
+  if (e.key === "Enter") { e.preventDefault(); generateBtn.click(); }
+});
 
-document.getElementById("generate").addEventListener("click", () => {
+generateBtn.addEventListener("click", () => {
+  if (usingCustom) {
+    selectedCount = clampCount(customCountEl.value);
+    customCountEl.value = String(selectedCount);
+  }
   const seen = new Set();
   current = [];
   while (current.length < selectedCount) {
@@ -257,10 +310,25 @@ downloadBtn.addEventListener("click", () => {
 });
 
 clearHistoryBtn.addEventListener("click", () => {
-  if (!confirm("Clear all saved UUID history on this device?")) return;
-  history = []; saveHistory(); renderHistory(); toast("History cleared 🗑️");
+  if (!confirm("Delete all saved UUID history on this device?")) return;
+  history = [];
+  try { localStorage.removeItem(HISTORY_KEY); } catch (e) {}
+  renderHistory(); toast("History deleted 🗑️");
 });
 
+deleteDataBtn.addEventListener("click", () => {
+  if (!confirm("Delete ALL data for this UUID generator on this device? This removes your history and the UUIDs on screen. This cannot be undone.")) return;
+  history = []; current = [];
+  try { localStorage.removeItem(HISTORY_KEY); } catch (e) {}
+  customCountEl.value = ""; usingCustom = false;
+  customRowEl.classList.remove("active");
+  selectedCount = 1;
+  document.querySelectorAll(".count").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.count === "1")));
+  updateGenerateLabel(); renderCurrent(); renderHistory();
+  toast("All data deleted 🧹");
+});
+
+updateGenerateLabel();
 renderCurrent(); renderHistory();
 </script>
 </body>
